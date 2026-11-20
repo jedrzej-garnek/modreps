@@ -192,7 +192,7 @@ class ModularRepresentation(SageObject):
         return self._find_direct_split(max_tries, exhaustive_limit, seed) is None
 
     def indecomposable_summands(
-        self, max_tries=200, exhaustive_limit=20000, seed=None, sort=True
+        self, max_tries=200, exhaustive_limit=20000, seed=None, sort=True, multiplicities = False
     ):
         r"""Return a list of indecomposable direct summands.
 
@@ -200,26 +200,38 @@ class ModularRepresentation(SageObject):
         generator matrices are written in bases found during the decomposition,
         so they need not match Magma's displayed matrices.
         """
+        if not(multiplicities):
+            split = self._find_direct_split(max_tries, exhaustive_limit, seed)
+            if split is None:
+                return [self]
 
-        split = self._find_direct_split(max_tries, exhaustive_limit, seed)
-        if split is None:
-            return [self]
-
-        left, right = split
-        summands = []
-        for subspace in (left, right):
-            submodule = self._subrepresentation(subspace)
-            summands.extend(
-                submodule.indecomposable_summands(
-                    max_tries=max_tries,
-                    exhaustive_limit=exhaustive_limit,
-                    seed=seed,
-                    sort=False,
+            left, right = split
+            summands = []
+            for subspace in (left, right):
+                submodule = self._subrepresentation(subspace)
+                summands.extend(
+                    submodule.indecomposable_summands(
+                        max_tries=max_tries,
+                        exhaustive_limit=exhaustive_limit,
+                        seed=seed,
+                        sort=False,
+                    )
                 )
-            )
-        if sort:
-            summands.sort(key=lambda rep: rep.dimension())
-        return summands
+            if sort:
+                summands.sort(key=lambda rep: rep.dimension())
+            return summands
+        else:
+            indecs = self.indecomposable_summands(max_tries=max_tries, exhaustive_limit=exhaustive_limit, seed=seed, sort=sort)
+            result = []
+            for A in indecs:
+                flag = 0
+                for i in range(len(result)):
+                    if A.is_isomorphic(result[i][0]):
+                        flag = 1
+                        result[i][1] += 1
+                if flag == 0:
+                    result += [(A, 1)]
+            return result
 
     def is_isomorphic(
         self,
