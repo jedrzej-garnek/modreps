@@ -4,12 +4,16 @@ The convention in this module follows Magma's matrix-module convention: vectors
 are row vectors and generator matrices act on the right.
 """
 
-from itertools import islice, product
+from itertools import combinations_with_replacement, islice, product
+from math import prod
+from operator import index
 
 from sage.all import (
     MatrixSpace,
+    PolynomialRing,
     VectorSpace,
     block_diagonal_matrix,
+    identity_matrix,
     matrix,
     set_random_seed,
 )
@@ -325,6 +329,58 @@ class ModularRepresentation(SageObject):
         """Return the direct sum of ``self`` and ``others``."""
 
         return self.direct_sum((self,) + others, name=name)
+
+    def tensor_product(self, other, name=None):
+        """Return the tensor product with simultaneous generator actions.
+
+        The factors must have the same finite field and matching ordered
+        generators. The action of each pair is its Kronecker product.
+        """
+        self._check_compatible_target(other)
+        generators = [
+            left.tensor_product(right)
+            for left, right in zip(self._generators, other.generators())
+        ]
+        return ModularRepresentation(generators, base_field=self._field, name=name)
+
+    def symmetric_power(self, degree, name=None):
+        """Return the symmetric power of nonnegative integer ``degree``.
+
+        The basis consists of monomials in the original basis vectors,
+        ordered by lexicographically increasing tuples of factor indices.
+        Degree zero is the one-dimensional representation with identity
+        actions, including when the original representation has dimension zero.
+        """
+        degree = index(degree)
+        if degree < 0:
+            raise ValueError("degree must be nonnegative")
+
+        field = self._field
+        if degree == 0:
+            generators = [identity_matrix(field, 1)] * self.ngens()
+        elif degree == 1 or self._dim == 0:
+            generators = self._generators
+        else:
+            ring = PolynomialRing(field, self._dim, "x")
+            variables = ring.gens()
+            factors = list(combinations_with_replacement(range(self._dim), degree))
+            monomials = [prod(variables[i] for i in indices) for indices in factors]
+            generators = []
+            for gen in self._generators:
+                # Row i gives the image of the i-th basis vector.
+                images = [
+                    sum(
+                        (coefficient * var for coefficient, var in zip(row, variables)),
+                        ring.zero(),
+                    )
+                    for row in gen.rows()
+                ]
+                rows = []
+                for indices in factors:
+                    image = prod(images[i] for i in indices)
+                    rows.append([image.monomial_coefficient(m) for m in monomials])
+                generators.append(matrix(field, rows))
+        return ModularRepresentation(generators, base_field=field, name=name)
 
     def _has_same_signature(self, other):
         return (

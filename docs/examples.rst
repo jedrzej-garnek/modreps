@@ -51,3 +51,23 @@ and the same ordering of algebra generators. This example uses the matrices
 The optional certificate for ``kernel()`` or ``image()`` is the inclusion
 morphism into the source or target, respectively. All three methods return a
 zero-dimensional representation when the corresponding space is zero.
+
+Tensor Products and Symmetric Powers
+------------------------------------
+
+The tensor product pairs generators by position and acts simultaneously on
+both factors. The representations must have the same base field and the same
+number of generators. Symmetric powers act on products of basis vectors by
+substituting their images under each generator.
+
+.. code-block:: python
+
+   M = ModularRepresentation([A, B])
+   T = M.tensor_product(M)
+   S = M.symmetric_power(2)
+   assert T.dimension() == 4
+   assert S.dimension() == 3
+
+The basis of ``S`` in this example is ordered as ``e0^2, e0*e1, e1^2``.
+Degree zero gives a one-dimensional representation on which every generator
+acts as the identity.

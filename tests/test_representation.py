@@ -57,6 +57,55 @@ class ModularRepresentationTests(unittest.TestCase):
 
         self.assertFalse(one.is_isomorphic(two))
 
+    def test_tensor_product_pairs_generator_actions(self):
+        field = GF(3)
+        left = ModularRepresentation([
+            matrix(field, [[1, 1], [0, 1]]), identity_matrix(field, 2)
+        ])
+        right = ModularRepresentation([
+            matrix(field, [[2]]), matrix(field, [[0]])
+        ])
+
+        tensor = left.tensor_product(right)
+        self.assertEqual(tensor.dimension(), 2)
+        self.assertEqual(tensor.generators(), (
+            matrix(field, [[2, 2], [0, 2]]), matrix(field, 2, 2)
+        ))
+        with self.assertRaisesRegex(ValueError, "number of generators"):
+            left.tensor_product(ModularRepresentation([right.generator(0)]))
+        with self.assertRaisesRegex(ValueError, "base field"):
+            left.tensor_product(ModularRepresentation([[[1]], [[0]]], GF(2)))
+
+        swap = ModularRepresentation([matrix(field, [[0, 1], [1, 0]])] * 2)
+        self.assertEqual(left.tensor_product(swap).generator(0), matrix(field, [
+            [0, 1, 0, 1], [1, 0, 1, 0], [0, 0, 0, 1], [0, 0, 1, 0],
+        ]))
+
+    def test_symmetric_square_in_characteristic_two(self):
+        field = GF(4, "a")
+        a = field.gen()
+        module = ModularRepresentation([matrix(field, [[1, a], [0, 1]])])
+
+        square = module.symmetric_power(2)
+        self.assertEqual(square.generator(0), matrix(field, [
+            [1, 0, a**2], [0, 1, a], [0, 0, 1]
+        ]))
+        self.assertEqual(module.symmetric_power(1), module)
+        self.assertEqual(module.symmetric_power(0).generator(0), identity_matrix(field, 1))
+        with self.assertRaisesRegex(ValueError, "nonnegative"):
+            module.symmetric_power(-1)
+        with self.assertRaises(TypeError):
+            module.symmetric_power(1.5)
+
+    def test_tensor_and_symmetric_power_of_zero_module(self):
+        field = GF(3)
+        zero = ModularRepresentation([matrix(field, 0, 0)])
+        module = ModularRepresentation([identity_matrix(field, 2)])
+        self.assertEqual(zero.tensor_product(module).dimension(), 0)
+        self.assertEqual(module.tensor_product(zero).dimension(), 0)
+        self.assertEqual(zero.symmetric_power(2).dimension(), 0)
+        self.assertEqual(zero.symmetric_power(0).generator(0), identity_matrix(field, 1))
+
     def test_constructor_validation(self):
         field = GF(3)
 
