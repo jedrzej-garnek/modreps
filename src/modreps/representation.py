@@ -174,6 +174,13 @@ class ModularRepresentation(SageObject):
         self._check_compatible_target(other)
         return self._homomorphism_basis_to(other)
 
+    def morphism(self, target, action_matrix):
+        """Construct a morphism to ``target`` acting by right multiplication."""
+
+        from modreps.morphism import RepresentationMorphism
+
+        return RepresentationMorphism(self, target, action_matrix)
+
     def endomorphism_basis(self):
         """Return a basis for the endomorphism algebra of this representation."""
 
@@ -189,7 +196,9 @@ class ModularRepresentation(SageObject):
         increase ``max_tries`` for difficult examples.
         """
 
-        return self._find_direct_split(max_tries, exhaustive_limit, seed) is None
+        return self._dim > 0 and (
+            self._find_direct_split(max_tries, exhaustive_limit, seed) is None
+        )
 
     def indecomposable_summands(
         self, max_tries=200, exhaustive_limit=20000, seed=None, sort=True, multiplicities = False
@@ -200,6 +209,9 @@ class ModularRepresentation(SageObject):
         generator matrices are written in bases found during the decomposition,
         so they need not match Magma's displayed matrices.
         """
+        if self._dim == 0:
+            return []
+
         if not(multiplicities):
             split = self._find_direct_split(max_tries, exhaustive_limit, seed)
             if split is None:
@@ -252,10 +264,14 @@ class ModularRepresentation(SageObject):
         if not self._has_same_signature(other):
             return (False, None) if certificate else False
 
-        basis = self.homomorphism_basis(other)
-        iso = self._find_invertible_linear_combination(
-            basis, max_tries=max_tries, exhaustive_limit=exhaustive_limit, seed=seed
-        )
+        if self._dim == 0:
+            iso = matrix(self._field, 0, 0)
+            iso.set_immutable()
+        else:
+            basis = self.homomorphism_basis(other)
+            iso = self._find_invertible_linear_combination(
+                basis, max_tries=max_tries, exhaustive_limit=exhaustive_limit, seed=seed
+            )
         answer = iso is not None
         if certificate:
             return answer, iso
@@ -477,8 +493,6 @@ class ModularRepresentation(SageObject):
         field = self._field
         basis = list(subspace.basis())
         dim = len(basis)
-        if dim == 0 or dim == self._dim:
-            raise ValueError("subspace must be nonzero and proper")
 
         restricted_generators = []
         for gen in self._generators:
